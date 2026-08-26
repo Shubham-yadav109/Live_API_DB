@@ -1,0 +1,56 @@
+name: Spring Boot CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # 1. Get source code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Install Java 17
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      # 3. Give Maven Wrapper execute permission
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      # 4. Run Spring Boot tests
+      - name: Run tests
+        run: ./mvnw clean test
+
+      # 5. Notify Slack if CI fails
+      - name: Slack notification - CI failed
+        if: failure()
+        run: |
+          curl -X POST \
+            -H 'Content-type: application/json' \
+            --data '{"text":"❌ CI FAILED - Live_API_DB\nCommit: ${{ github.sha }}\nBranch: ${{ github.ref_name }}\nCheck GitHub Actions for details."}' \
+            "${{ secrets.SLACK_WEBHOOK_URL }}"
+
+      # 6. Notify Slack if CI succeeds
+      - name: Slack notification - CI passed
+        if: success()
+        run: |
+          curl -X POST \
+            -H 'Content-type: application/json' \
+            --data '{"text":"✅ CI PASSED - Live_API_DB\nCommit: ${{ github.sha }}\nBranch: ${{ github.ref_name }}"}' \
+            "${{ secrets.SLACK_WEBHOOK_URL }}"
